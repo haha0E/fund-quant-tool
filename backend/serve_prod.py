@@ -1,12 +1,14 @@
-"""生产启动入口（任务计划程序 FQT_Web_Server 调用）：无 --reload，监听 0.0.0.0:8000。
+"""生产启动入口（任务计划程序 FQT_Web_Server 调用）：默认仅本机 127.0.0.1:8000 纯 API 模式，统一由驾驶舱 :8200 代理。
 
 与 run.py（开发态 127.0.0.1 + reload）并存但同端口不可同时起——开发调试先停任务：
   MSYS_NO_PATHCONV=1 schtasks /end /tn FQT_Web_Server
-安全边界：本端口仅由防火墙规则 "FQT 8000 tailnet only" 放行 100.64.0.0/10（tailnet）访问。
-访问日志落 data/logs/access.log（滚动 2MB×3）：手机打不开时可立刻判断请求是否到达服务器。
+环境变量覆盖（调试旧独立前端时可显式指定）：
+  FQT_HOST=0.0.0.0 FQT_API_ONLY=0 python serve_prod.py
+访问日志落 data/logs/access.log（滚动 2MB×3）：排障时可立刻判断请求是否到达服务器。
 """
 import logging
 import logging.handlers
+import os
 from pathlib import Path
 
 import uvicorn
@@ -22,5 +24,7 @@ _acc.handlers = [_handler]
 _acc.propagate = False
 
 if __name__ == "__main__":
-    uvicorn.run("app.main:app", host="0.0.0.0", port=8000, reload=False,
+    os.environ.setdefault("FQT_API_ONLY", "1")
+    host = os.environ.get("FQT_HOST", "127.0.0.1")
+    uvicorn.run("app.main:app", host=host, port=8000, reload=False,
                access_log=True, log_config=None)  # log_config=None：不覆盖上面的 access 落盘 handler

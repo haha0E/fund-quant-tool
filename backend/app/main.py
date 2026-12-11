@@ -1,4 +1,5 @@
 """FastAPI 入口。启动：uv run uvicorn app.main:app --port 8000（在 backend/ 目录下）。"""
+import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Request
@@ -77,10 +78,10 @@ def health():
             "nav_latest": nav_latest}
 
 
-# ---- 生产态静态托管（实现方案 §7：FastAPI 直接托管 frontend/dist，同源免 CORS 放宽）----
+# ---- 生产态静态托管（FQT_API_ONLY=1 时关闭独立前端，仅暴露 /api/* 供统一网关代理）----
 # 兜底路由注册在全部 /api 路由之后：未知 /api 路径按 404 处理，不回退页面；
 # 其余未命中路径先按静态文件找（resolve 校验防穿越），再回退 index.html（SPA 前端路由）。
-if DIST_DIR.exists():
+if DIST_DIR.exists() and os.environ.get("FQT_API_ONLY") != "1":
 
     @app.get("/{full_path:path}", include_in_schema=False)
     def spa_fallback(full_path: str):
